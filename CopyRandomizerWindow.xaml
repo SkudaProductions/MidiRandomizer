@@ -1,0 +1,28 @@
+<Window x:Class="ShowXpressRandomizer.CopyRandomizerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Copy Randomizer" Width="460" Height="430" MinWidth="380" MinHeight="340"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock x:Name="PromptText" FontSize="15" TextWrapping="Wrap" Margin="2,0,2,10"/>
+    <ListBox x:Name="DestinationSelector" Grid.Row="1" SelectionMode="Single"
+             Background="#1B2128" Foreground="#F0F2F4" BorderBrush="#414A55"
+             SelectionChanged="DestinationSelector_SelectionChanged">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding Name}" FontSize="13" Padding="5,4"/>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Cancel" IsCancel="True" Padding="10,6" Margin="0,0,7,0"/>
+      <Button x:Name="CopyButton" Content="Copy" Click="Copy_Click" Padding="10,6" IsEnabled="False"/>
+    </StackPanel>
+  </Grid>
+</Window>

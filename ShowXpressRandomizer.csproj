@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyTitle>MIDI Randomizer</AssemblyTitle>
+    <Product>MIDI Randomizer</Product>
+    <ApplicationIcon>Assets\MidiRandomizer.ico</ApplicationIcon>
+    <RootNamespace>ShowXpressRandomizer</RootNamespace>
+    <AssemblyName>MidiRandomizer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\MidiRandomizer.ico" />
+    <Resource Include="Assets\MidiRandomizerLogo.png" />
+  </ItemGroup>
+</Project>
