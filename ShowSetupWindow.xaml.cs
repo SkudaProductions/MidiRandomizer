@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 
 public partial class ShowSetupWindow : Window
 {

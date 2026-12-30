@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 
 public partial class CopyRandomizerWindow : Window
 {

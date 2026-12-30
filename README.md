@@ -25,7 +25,7 @@ Use **Copy** beside the randomizer name to copy its settings and MIDI mappings t
 ## Build
 1. Install the .NET 10 SDK for Windows: https://dotnet.microsoft.com/download/dotnet/10.0
 2. Extract this ZIP.
-3. Open `ShowXpressRandomizer.sln` in Visual Studio 2022 (with a .NET 10 SDK) or open the `.csproj`.
+3. Open `MidiRandomizer.sln` in Visual Studio 2022 (with a .NET 10 SDK) or open `MidiRandomizer.csproj`.
 4. Restore NuGet packages and build.
 5. Run the project.
 
@@ -33,13 +33,13 @@ Alternatively, from the folder containing the solution:
 ```powershell
 dotnet restore
 dotnet build -c Release
-dotnet run --project .\ShowXpressRandomizer\ShowXpressRandomizer.csproj
+dotnet run --project .\MidiRandomizer.csproj
 ```
 
 ## Standalone Windows executable
 Publish a self-contained, single-file Windows x64 executable with:
 ```powershell
-dotnet publish .\ShowXpressRandomizer.csproj -p:PublishProfile=Properties\PublishProfiles\MidiRandomizer-win-x64.pubxml
+dotnet publish .\MidiRandomizer.csproj -p:PublishProfile=Properties\PublishProfiles\MidiRandomizer-win-x64.pubxml
 ```
 The executable is written to `bin\Release\net10.0-windows\win-x64\publish\MidiRandomizer.exe` and includes the .NET runtime and app icon. It can be distributed as a single file; it is not an installer.
 

@@ -8,7 +8,7 @@
     <AssemblyTitle>MIDI Randomizer</AssemblyTitle>
     <Product>MIDI Randomizer</Product>
     <ApplicationIcon>Assets\MidiRandomizer.ico</ApplicationIcon>
-    <RootNamespace>ShowXpressRandomizer</RootNamespace>
+    <RootNamespace>MidiRandomizer</RootNamespace>
     <AssemblyName>MidiRandomizer</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

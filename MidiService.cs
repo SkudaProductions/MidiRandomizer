@@ -1,6 +1,6 @@
 using NAudio.Midi;
 
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 
 public sealed class MidiService : IDisposable
 {

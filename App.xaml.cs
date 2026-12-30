@@ -1,3 +1,3 @@
 using System.Windows;
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 public partial class App : Application { }

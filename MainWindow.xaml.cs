@@ -6,7 +6,7 @@ using System.Windows.Input;
 using Microsoft.VisualBasic;
 using NAudio.Midi;
 
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 
 public partial class MainWindow : Window
 {

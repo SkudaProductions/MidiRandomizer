@@ -1,4 +1,4 @@
-namespace ShowXpressRandomizer;
+namespace MidiRandomizer;
 
 public sealed class RandomizerProfile
 {

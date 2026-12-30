@@ -1,4 +1,4 @@
-<Window x:Class="ShowXpressRandomizer.ShowSetupWindow"
+<Window x:Class="MidiRandomizer.ShowSetupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Randomizer Save Files" Width="620" Height="560" MinWidth="520" MinHeight="460"
