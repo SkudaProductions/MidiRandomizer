@@ -4,14 +4,14 @@ using System.Windows.Controls;
 
 namespace MidiRandomizer;
 
-public partial class ShowSetupWindow : Window
+public partial class OpenFileWindow : Window
 {
     private readonly ObservableCollection<RandomizerSaveFile> _saveFiles;
 
     public RandomizerSaveFile? SelectedSaveFile { get; private set; }
     public bool IsNewSaveFile { get; private set; }
 
-    public ShowSetupWindow(IReadOnlyList<RandomizerSaveFile> saveFiles, string? selectedSaveFileId)
+    public OpenFileWindow(IReadOnlyList<RandomizerSaveFile> saveFiles, string? selectedSaveFileId)
     {
         InitializeComponent();
         _saveFiles = new ObservableCollection<RandomizerSaveFile>(

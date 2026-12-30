@@ -444,7 +444,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new ShowSetupWindow(saveFiles, _activeSaveFile?.Id ?? _settings.SelectedSaveFileId) { Owner = this };
+        var dialog = new OpenFileWindow(saveFiles, _activeSaveFile?.Id ?? _settings.SelectedSaveFileId) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.SelectedSaveFile is not { } selectedSaveFile) return;
 
         var previousSaveFile = _activeSaveFile;
