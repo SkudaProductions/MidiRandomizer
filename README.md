@@ -13,13 +13,13 @@ This is the C#/.NET replacement for the earlier Python diagnostic app.
 - Store each collection of randomizers in an independent Randomizer Save File.
 - Create or select save files from the in-app list; save files are managed under `%LOCALAPPDATA%\MIDI Randomizer\Saves`.
 - Copy a randomizer into another save file without changing the active save.
-- Automatically migrate existing show-associated randomizers into independent save files on first launch after upgrading.
+- Automatically migrate existing randomizer profiles into independent save files on first launch after upgrading.
 - Keep MIDI port preferences in the app settings file beside the application.
 
 ## MIDI scene capture
 Each randomizer has one or more selectors. Add selectors as needed; Selector 1 cannot be removed. Learn scenes separately for each selector; each trigger sends one random scene from every selector with captured scenes. Each scene needs a unique MIDI note or value, and Randomizer ignores note releases. **Clear Scenes** clears only that selector. Randomizer does not infer the whole Live page from one click.
 
-Save files are independent of ShowXpress and of one another. Use **Open** to select an existing Randomizer Save File or create a new one. Each new save starts with no randomizers; use **Add Randomizer** to create its first one. The app stores save-file JSON under `%LOCALAPPDATA%\MIDI Randomizer\Saves` and does not modify lighting-controller files.
+Save files are independent of connected MIDI software and of one another. Use **Open** to select an existing Randomizer Save File or create a new one. Each new save starts with no randomizers; use **Add Randomizer** to create its first one. The app stores save-file JSON under `%LOCALAPPDATA%\MIDI Randomizer\Saves` and does not modify external project files.
 Use **Copy** beside the randomizer name to copy its settings and MIDI mappings to another save. If that save already contains the same randomizer name, the copy is automatically suffixed to avoid overwriting it.
 
 ## Build
@@ -44,9 +44,9 @@ dotnet publish .\MidiRandomizer.csproj -p:PublishProfile=Properties\PublishProfi
 The executable is written to `bin\Release\net10.0-windows\win-x64\publish\MidiRandomizer.exe` and includes the .NET runtime and app icon. It can be distributed as a single file; it is not an installer.
 
 ## MIDI routing
-Route the MIDI source to the Randomizer input to learn triggers and capture scenes; Learn and Start Capture connect that input automatically. For example, when using ShowXpress, its MIDI Out can be routed to the Randomizer input, and the Randomizer output can be routed to ShowXpress MIDI In. A physical controller can be unplugged if a software control emits its assigned MIDI message through that route.
+Route a MIDI source to the Randomizer input to learn triggers and capture scenes; Learn and Start Capture connect that input automatically. A physical controller can be unplugged if software controls emit MIDI messages through that route. Route the Randomizer output to the destination software's MIDI input to activate selected scenes.
 
 Randomizer remembers the selected MIDI input and output ports and attempts to reconnect whichever directions were connected when the app was last used.
 
-The app intentionally does not create or alter MIDI assignments in ShowXpress.
+The app intentionally does not create or alter MIDI assignments in connected software.
 
