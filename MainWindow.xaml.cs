@@ -853,9 +853,9 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             Write("IN   " + MidiService.Describe(raw));
-            if (Profile is not { } profile) return;
             if (_learningTriggers)
             {
+                if (Profile is not { } profile) return;
                 if (IsNoteRelease(raw)) return;
                 var key = raw.ToString();
                 if (!profile.TriggerMessages.Contains(key))
@@ -873,6 +873,7 @@ public partial class MainWindow : Window
             }
             if (_capturing)
             {
+                if (Profile is not { } profile) return;
                 if (IsNoteRelease(raw)) return;
                 var key = raw.ToString();
                 var scenes = GetSelectorScenes(profile, _capturingSelectorIndex);
@@ -884,8 +885,13 @@ public partial class MainWindow : Window
                 }
                 return;
             }
-            if (profile.Enabled && profile.TriggerMessages.Contains(raw.ToString()))
-                Randomize();
+
+            var triggerMessage = raw.ToString();
+            foreach (var (name, profile) in CurrentRandomizers)
+            {
+                if (profile.Enabled && profile.TriggerMessages.Contains(triggerMessage))
+                    Randomize(name, profile);
+            }
         });
     }
     private static bool IsNoteRelease(int raw)
@@ -894,14 +900,22 @@ public partial class MainWindow : Window
         var velocity = (raw >> 16) & 0x7F;
         return command == 0x80 || (command == 0x90 && velocity == 0);
     }
-    private void Randomize_Click(object sender, RoutedEventArgs e) => Randomize();
-    private void Randomize()
+    private void Randomize_Click(object sender, RoutedEventArgs e) => RandomizeActiveProfile();
+    private void RandomizeActiveProfile()
     {
-        var saveFileId = _activeSaveFile?.Id;
-        var randomizerName = _activeName;
-        if (saveFileId is null || randomizerName is null || Profile is not { } profile)
+        if (_activeName is null || Profile is not { } profile)
         {
             Write("Cannot randomize: open a save file and select a randomizer first.");
+            return;
+        }
+        Randomize(_activeName, profile);
+    }
+    private void Randomize(string randomizerName, RandomizerProfile profile)
+    {
+        var saveFileId = _activeSaveFile?.Id;
+        if (saveFileId is null)
+        {
+            Write("Cannot randomize: open a save file first.");
             return;
         }
         if (!_midi.IsOutputConnected) { Write("Cannot randomize: MIDI output is disconnected."); return; }
@@ -928,7 +942,7 @@ public partial class MainWindow : Window
                 _lastScene[selection.LastSceneKey] = selection.Message;
                 descriptions.Add($"Selector {selection.SelectorIndex + 1}: {MidiService.Describe(raw)}");
             }
-            Write("OUT  " + string.Join("; ", descriptions));
+            Write($"{randomizerName} OUT  " + string.Join("; ", descriptions));
         }
         catch (Exception ex) { Write("MIDI send failed: " + ex.Message); }
     }

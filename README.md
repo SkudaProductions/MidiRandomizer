@@ -19,6 +19,8 @@ This is the C#/.NET replacement for the earlier Python diagnostic app.
 ## MIDI scene capture
 Each randomizer has one or more selectors. Add selectors as needed; Selector 1 cannot be removed. Learn scenes separately for each selector; each trigger sends one random scene from every selector with captured scenes. Each scene needs a unique MIDI note or value, and Randomizer ignores note releases. **Clear Scenes** clears only that selector. Randomizer does not infer the whole Live page from one click.
 
+Every incoming trigger is checked against all enabled randomizers in the open save file, regardless of which randomizer is selected for editing. If multiple enabled randomizers share a trigger, each one runs.
+
 Save files are independent of connected MIDI software and of one another. Use **Open** to select an existing Randomizer Save File or create a new one. Each new save starts with no randomizers; use **Add Randomizer** to create its first one. The app stores save-file JSON under `%LOCALAPPDATA%\MIDI Randomizer\Saves` and does not modify external project files.
 Use **Copy** beside the randomizer name to copy its settings and MIDI mappings to another save. If that save already contains the same randomizer name, the copy is automatically suffixed to avoid overwriting it.
 
