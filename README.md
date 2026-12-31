@@ -38,6 +38,8 @@ dotnet build -c Release
 dotnet run --project .\MidiRandomizer.csproj
 ```
 
+In VS Code, open the project folder and choose **MIDI Randomizer** in Run and Debug, then press F5. The included launch configuration builds the project before starting it.
+
 ## Standalone Windows executable
 Publish a self-contained, single-file Windows x64 executable with:
 ```powershell
