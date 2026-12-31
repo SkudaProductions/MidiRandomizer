@@ -59,15 +59,42 @@
           </Grid>
           <StackPanel Grid.Row="1" Margin="0,10,0,0">
             <TextBlock Text="MIDI In" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,3,0,2"/>
-            <ComboBox x:Name="InputPorts" Margin="2,3"/>
+            <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="InputPorts">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="10" Margin="2,1"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
             <TextBlock Text="MIDI Out" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,5,0,2"/>
-            <ComboBox x:Name="OutputPorts" Margin="2,3"/>
+            <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="OutputPorts">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="10" Margin="2,1"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
             <TextBlock x:Name="ConnectionStatus" Text="● MIDI Disconnected"
                        Foreground="#F07C78" HorizontalAlignment="Right" FontSize="10" Margin="2,4"/>
             <WrapPanel HorizontalAlignment="Right">
               <Button x:Name="RefreshPortsButton" Content="Refresh" Padding="8,5" Margin="2"/>
-              <Button x:Name="ConnectButton" Content="Connect" Padding="8,5" Margin="2"/>
             </WrapPanel>
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,4,2,0">
+              <CheckBox x:Name="MuteSoftwareSynthsCheck" Content="Mute"
+                        IsChecked="True" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="Volume" Foreground="#A8B0BA" FontSize="10"
+                         VerticalAlignment="Center" Margin="7,0,0,0"/>
+              <Slider x:Name="SynthVolumeSlider" Grid.Column="2" Minimum="0" Maximum="100"
+                      Value="100" VerticalAlignment="Center" Margin="5,0"/>
+              <TextBlock x:Name="SynthVolumeText" Grid.Column="3" Text="100%"
+                         Foreground="#A8B0BA" FontSize="10" VerticalAlignment="Center"/>
+            </Grid>
           </StackPanel>
         </Grid>
       </Border>

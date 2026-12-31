@@ -30,10 +30,8 @@ public sealed class AppSettings
     public string? SelectedShowfile { get; set; }
     public bool ShowSetupCompleted { get; set; }
     public string? ShowfilesDirectory { get; set; }
-    public string? MidiInputPort { get; set; }
-    public string? MidiOutputPort { get; set; }
-    public bool AutoConnectMidiInput { get; set; }
-    public bool AutoConnectMidiOutput { get; set; }
+    public bool MuteSoftwareSynthOutputs { get; set; } = true;
+    public int SoftwareSynthOutputVolume { get; set; } = 100;
     public Dictionary<string, Dictionary<string, RandomizerProfile>> RandomizersByShow { get; set; } = new();
 }
 public sealed class RandomizerSaveFile

@@ -6,6 +6,8 @@ public partial class SaveFileWindow : Window
 {
     public RandomizerSaveFile? SelectedSaveFile { get; private set; }
     public RandomizerSaveFile? SaveFileToDelete { get; private set; }
+    public RandomizerSaveFile? SaveFileToRename { get; private set; }
+    public RandomizerSaveFile? SaveFileToCopy { get; private set; }
     public bool IsNewSaveFile { get; private set; }
     public string? NewSaveNameValue { get; private set; }
 
@@ -23,8 +25,7 @@ public partial class SaveFileWindow : Window
         SaveFileList.SelectedItem = saveFiles.FirstOrDefault(save =>
             string.Equals(save.Id, selectedId, StringComparison.OrdinalIgnoreCase));
         NewSaveName.Text = "New Randomizer";
-        SaveFileList.SelectionChanged += (_, _) =>
-            OpenButton.IsEnabled = SaveFileList.SelectedItem is RandomizerSaveFile;
+        SaveFileList.SelectionChanged += (_, _) => UpdateSelectionButtons();
         OpenButton.Click += (_, _) =>
         {
             if (SaveFileList.SelectedItem is not RandomizerSaveFile selected)
@@ -34,6 +35,22 @@ public partial class SaveFileWindow : Window
             Close();
         };
         CancelButton.Click += (_, _) => Close();
+        RenameButton.Click += (_, _) =>
+        {
+            if (SaveFileList.SelectedItem is RandomizerSaveFile selected)
+            {
+                SaveFileToRename = selected;
+                Close();
+            }
+        };
+        CopyButton.Click += (_, _) =>
+        {
+            if (SaveFileList.SelectedItem is RandomizerSaveFile selected)
+            {
+                SaveFileToCopy = selected;
+                Close();
+            }
+        };
         DeleteButton.Click += (_, _) =>
         {
             if (SaveFileList.SelectedItem is RandomizerSaveFile selected)
@@ -42,6 +59,7 @@ public partial class SaveFileWindow : Window
                 Close();
             }
         };
+        UpdateSelectionButtons();
         CreateButton.Click += (_, _) =>
         {
             var name = NewSaveName.Text?.Trim();
@@ -51,6 +69,15 @@ public partial class SaveFileWindow : Window
                 Close();
             }
         };
+    }
+
+    private void UpdateSelectionButtons()
+    {
+        var hasSelection = SaveFileList.SelectedItem is RandomizerSaveFile;
+        OpenButton.IsEnabled = hasSelection;
+        RenameButton.IsEnabled = hasSelection;
+        CopyButton.IsEnabled = hasSelection;
+        DeleteButton.IsEnabled = hasSelection;
     }
 
 }

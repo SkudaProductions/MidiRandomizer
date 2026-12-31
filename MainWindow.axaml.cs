@@ -25,12 +25,18 @@ public partial class MainWindow : Window
     private bool _learningTriggers;
     private bool _capturing;
     private int _capturingSelectorIndex = -1;
-    private bool _restoringMidiPorts;
 
     public MainWindow()
     {
         InitializeComponent();
         _settings = LoadSettings();
+        _settings.SoftwareSynthOutputVolume = Math.Clamp(_settings.SoftwareSynthOutputVolume, 0, 100);
+        MuteSoftwareSynthsCheck.IsChecked = _settings.MuteSoftwareSynthOutputs;
+        SynthVolumeSlider.Value = _settings.SoftwareSynthOutputVolume;
+        SynthVolumeText.Text = $"{_settings.SoftwareSynthOutputVolume}%";
+        _midi.SetSoftwareSynthOutputSettings(
+            _settings.MuteSoftwareSynthOutputs,
+            _settings.SoftwareSynthOutputVolume);
         MigrateLegacyTriggers();
         _midi.MessageReceived += OnMidiMessage;
 
@@ -41,8 +47,13 @@ public partial class MainWindow : Window
         CopyRandomizerButton.Click += CopyRandomizer_Click;
         EnabledCheck.IsCheckedChanged += Enabled_Changed;
         PreventRepeat.IsCheckedChanged += Behavior_Changed;
+        MuteSoftwareSynthsCheck.IsCheckedChanged += (_, _) => UpdateSoftwareSynthOutputSettings(persistSettings: true);
+        SynthVolumeSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Slider.ValueProperty)
+                UpdateSoftwareSynthOutputSettings(persistSettings: false);
+        };
         RefreshPortsButton.Click += (_, _) => RefreshPorts();
-        ConnectButton.Click += Connect_Click;
         LearnTriggersButton.Click += LearnTriggers_Click;
         FinishTriggersButton.Click += FinishTriggers_Click;
         ClearTriggersButton.Click += ClearTriggers_Click;
@@ -50,8 +61,6 @@ public partial class MainWindow : Window
         AddSelectorButton.Click += AddSelector_Click;
 
         RandomizerList.SelectionChanged += RandomizerList_SelectionChanged;
-        InputPorts.SelectionChanged += InputPorts_SelectionChanged;
-        OutputPorts.SelectionChanged += OutputPorts_SelectionChanged;
 
         RefreshPorts();
         RefreshRandomizers();
@@ -60,7 +69,6 @@ public partial class MainWindow : Window
         {
             MigrateLegacySaveFiles();
             SetupInitialSaveFile();
-            TryReconnectMidi();
         };
         Closing += (_, _) =>
         {
@@ -492,6 +500,65 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (dialog.SaveFileToRename is { } saveToRename)
+        {
+            var prompt = new TextPromptWindow("Rename Save File", "New save file name:", saveToRename.Name);
+            await prompt.ShowDialog(this);
+            var renamedName = prompt.Result;
+            if (string.IsNullOrWhiteSpace(renamedName) ||
+                string.Equals(renamedName, saveToRename.Name, StringComparison.Ordinal))
+                return;
+            if (saveFiles.Any(save =>
+                    !string.Equals(save.Id, saveToRename.Id, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(save.Name, renamedName, StringComparison.OrdinalIgnoreCase)))
+            {
+                await ShowMessageAsync("Save already exists",
+                    "A save file with that name already exists.");
+                return;
+            }
+
+            try
+            {
+                var renamedSave = ReadSaveFile(saveToRename.Id);
+                renamedSave.Name = renamedName;
+                WriteSaveFile(renamedSave);
+                if (string.Equals(_activeSaveFile?.Id, renamedSave.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    _activeSaveFile = renamedSave;
+                    UpdateCurrentSaveFileDisplay();
+                }
+                Write($"Renamed save file \"{saveToRename.Name}\" to \"{renamedName}\".");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                await ShowMessageAsync("Rename failed",
+                    $"Could not rename the save file.{Environment.NewLine}{ex.Message}");
+            }
+            return;
+        }
+
+        if (dialog.SaveFileToCopy is { } saveToCopy)
+        {
+            try
+            {
+                var sourceSave = ReadSaveFile(saveToCopy.Id);
+                var copiedSave = JsonSerializer.Deserialize<RandomizerSaveFile>(
+                    JsonSerializer.Serialize(sourceSave, _json)) ??
+                    throw new JsonException("The save file could not be copied.");
+                copiedSave.Id = Guid.NewGuid().ToString("N");
+                copiedSave.Name = GetAvailableSaveFileCopyName(saveFiles, sourceSave.Name);
+                WriteSaveFile(copiedSave);
+                SelectSaveFile(copiedSave);
+                Write($"Copied save file \"{sourceSave.Name}\" as \"{copiedSave.Name}\".");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                await ShowMessageAsync("Copy failed",
+                    $"Could not copy the save file.{Environment.NewLine}{ex.Message}");
+            }
+            return;
+        }
+
         if (dialog.NewSaveNameValue is { } newName)
         {
             if (saveFiles.Any(save => string.Equals(save.Name, newName, StringComparison.OrdinalIgnoreCase)))
@@ -518,6 +585,24 @@ public partial class MainWindow : Window
 
         if (dialog.SelectedSaveFile is { } selectedSaveFile)
             SelectSaveFile(selectedSaveFile);
+    }
+
+    private static string GetAvailableSaveFileCopyName(
+        IReadOnlyCollection<RandomizerSaveFile> saveFiles, string sourceName)
+    {
+        var existingNames = saveFiles
+            .Select(save => save.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var copyName = $"{sourceName} (Copy)";
+        if (!existingNames.Contains(copyName))
+            return copyName;
+
+        for (var index = 2; ; index++)
+        {
+            copyName = $"{sourceName} (Copy {index})";
+            if (!existingNames.Contains(copyName))
+                return copyName;
+        }
     }
 
     private void SelectSaveFile(RandomizerSaveFile selectedSaveFile)
@@ -732,158 +817,72 @@ public partial class MainWindow : Window
 
     private void RefreshPorts()
     {
-        var inputPorts = MidiService.InputNames;
-        var outputPorts = MidiService.OutputNames;
-        _restoringMidiPorts = true;
+        var errors = new List<string>();
+        _midi.Disconnect();
         try
         {
-            InputPorts.ItemsSource = inputPorts;
-            OutputPorts.ItemsSource = outputPorts;
-            InputPorts.SelectedIndex = FindPortIndex(inputPorts, _settings.MidiInputPort, !_settings.AutoConnectMidiInput);
-            OutputPorts.SelectedIndex = FindPortIndex(outputPorts, _settings.MidiOutputPort, !_settings.AutoConnectMidiOutput);
-        }
-        finally
-        {
-            _restoringMidiPorts = false;
-        }
-    }
-
-    private static int FindPortIndex(IReadOnlyList<string> ports, string? savedPort, bool selectFirstWhenUnset)
-    {
-        if (string.IsNullOrWhiteSpace(savedPort))
-            return selectFirstWhenUnset && ports.Count > 0 ? 0 : -1;
-
-        for (var i = 0; i < ports.Count; i++)
-            if (string.Equals(ports[i], savedPort, StringComparison.OrdinalIgnoreCase))
-                return i;
-
-        var separator = savedPort.IndexOf(": ", StringComparison.Ordinal);
-        var savedName = separator >= 0 ? savedPort[(separator + 2)..] : savedPort;
-        var matchingIndex = -1;
-        var matchingCount = 0;
-        for (var i = 0; i < ports.Count; i++)
-        {
-            var current = ports[i];
-            var currentSeparator = current.IndexOf(": ", StringComparison.Ordinal);
-            var currentName = currentSeparator >= 0 ? current[(currentSeparator + 2)..] : current;
-            if (!string.Equals(currentName, savedName, StringComparison.OrdinalIgnoreCase))
-                continue;
-            matchingIndex = i;
-            matchingCount++;
-        }
-        return matchingCount == 1 ? matchingIndex : -1;
-    }
-
-    private void InputPorts_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_restoringMidiPorts || InputPorts.SelectedItem is not string port)
-            return;
-        _settings.MidiInputPort = port;
-        SaveSettings();
-    }
-
-    private void OutputPorts_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_restoringMidiPorts || OutputPorts.SelectedItem is not string port)
-            return;
-        _settings.MidiOutputPort = port;
-        SaveSettings();
-    }
-
-    private void RememberSelectedMidiPorts()
-    {
-        if (InputPorts.SelectedItem is string inputPort)
-            _settings.MidiInputPort = inputPort;
-        if (OutputPorts.SelectedItem is string outputPort)
-            _settings.MidiOutputPort = outputPort;
-    }
-
-    private void TryReconnectMidi()
-    {
-        var reconnectInput = _settings.AutoConnectMidiInput;
-        var reconnectOutput = _settings.AutoConnectMidiOutput;
-        if (!reconnectInput && !reconnectOutput)
-            return;
-
-        try
-        {
-            if (reconnectInput && InputPorts.SelectedIndex < 0)
-                throw new InvalidOperationException("The previously selected MIDI input is unavailable. Refresh the MIDI ports and select an available input.");
-            if (reconnectOutput && OutputPorts.SelectedIndex < 0)
-                throw new InvalidOperationException("The previously selected MIDI output is unavailable. Refresh the MIDI ports and select an available output.");
-
-            if (reconnectInput && reconnectOutput)
-                _midi.Connect(InputPorts.SelectedIndex, OutputPorts.SelectedIndex);
-            else if (reconnectInput)
-                _midi.ConnectInput(InputPorts.SelectedIndex);
-            else
-                _midi.ConnectOutput(OutputPorts.SelectedIndex);
-            UpdateMidiConnectionStatus();
+            _midi.ConnectAllInputs();
+            InputPorts.ItemsSource = _midi.InputStatuses;
         }
         catch (Exception ex)
         {
-            UpdateMidiConnectionStatus();
-            Write("Automatic MIDI reconnect failed: " + ex.Message);
-            _ = ShowMessageAsync("MIDI reconnect failed", ex.Message);
-        }
-    }
-
-    private async void Connect_Click(object? sender, RoutedEventArgs e)
-    {
-        RememberSelectedMidiPorts();
-        if (_midi.IsConnected)
-        {
-            _midi.Disconnect();
-            _settings.AutoConnectMidiInput = false;
-            _settings.AutoConnectMidiOutput = false;
-            SaveSettings();
-            UpdateMidiConnectionStatus();
-            Write("MIDI disconnected.");
-            return;
-        }
-        if (InputPorts.SelectedIndex < 0 || OutputPorts.SelectedIndex < 0)
-        {
-            await ShowMessageAsync("Ports required", "Select both MIDI ports.");
-            return;
+            InputPorts.ItemsSource = new[] { $"MIDI input scan failed: {ex.Message}" };
+            errors.Add($"Input scan failed: {ex.Message}");
         }
         try
         {
-            _midi.Connect(InputPorts.SelectedIndex, OutputPorts.SelectedIndex);
-            _settings.AutoConnectMidiInput = true;
-            _settings.AutoConnectMidiOutput = true;
-            SaveSettings();
-            UpdateMidiConnectionStatus();
-            Write("Connected MIDI input and output.");
+            _midi.ConnectAllOutputs();
+            OutputPorts.ItemsSource = _midi.OutputStatuses;
         }
         catch (Exception ex)
         {
-            UpdateMidiConnectionStatus();
-            await ShowMessageAsync("MIDI connection failed", ex.Message);
+            OutputPorts.ItemsSource = new[] { $"MIDI output scan failed: {ex.Message}" };
+            errors.Add($"Output scan failed: {ex.Message}");
         }
+
+        UpdateMidiConnectionStatus();
+        Write($"MIDI devices refreshed: {_midi.ConnectedInputCount} input(s), {_midi.ConnectedOutputCount} output(s) connected.");
+        if (errors.Count > 0)
+            _ = ShowMessageAsync("MIDI refresh failed", string.Join(Environment.NewLine, errors));
     }
 
     private void UpdateMidiConnectionStatus()
     {
-        ConnectButton.Content = _midi.IsConnected ? "Disconnect" : "Connect";
-        if (_midi.IsConnected)
+        ConnectionStatus.Text =
+            $"● MIDI In: {_midi.ConnectedInputCount} | Out: {_midi.ConnectedOutputCount}";
+        ConnectionStatus.Foreground = _midi.ConnectedInputCount > 0 || _midi.ConnectedOutputCount > 0
+            ? new SolidColorBrush(Color.Parse("#90EE90"))
+            : new SolidColorBrush(Color.Parse("#F07C78"));
+    }
+
+    private void UpdateSoftwareSynthOutputSettings(bool persistSettings)
+    {
+        var volume = (int)Math.Round(SynthVolumeSlider.Value);
+        var muted = MuteSoftwareSynthsCheck.IsChecked == true;
+        _settings.MuteSoftwareSynthOutputs = muted;
+        _settings.SoftwareSynthOutputVolume = volume;
+        SynthVolumeText.Text = $"{volume}%";
+
+        try
         {
-            ConnectionStatus.Text = "● MIDI Connected";
-            ConnectionStatus.Foreground = new SolidColorBrush(Color.Parse("#90EE90"));
+            _midi.SetSoftwareSynthOutputSettings(muted, volume);
         }
-        else if (_midi.IsInputConnected)
+        catch (Exception ex)
         {
-            ConnectionStatus.Text = "● MIDI Input Connected";
-            ConnectionStatus.Foreground = new SolidColorBrush(Color.Parse("#90EE90"));
+            Write("Could not update software synth output: " + ex.Message);
+            _ = ShowMessageAsync("Software synth output failed", ex.Message);
         }
-        else if (_midi.IsOutputConnected)
+
+        if (!persistSettings)
+            return;
+        try
         {
-            ConnectionStatus.Text = "● MIDI Output Connected";
-            ConnectionStatus.Foreground = new SolidColorBrush(Color.Parse("#90EE90"));
+            SaveSettings();
         }
-        else
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            ConnectionStatus.Text = "● MIDI Disconnected";
-            ConnectionStatus.Foreground = new SolidColorBrush(Color.Parse("#F07C78"));
+            _ = ShowMessageAsync("Settings save failed",
+                $"Could not save the MIDI output settings.{Environment.NewLine}{ex.Message}");
         }
     }
 
@@ -891,29 +890,9 @@ public partial class MainWindow : Window
     {
         if (_midi.IsInputConnected)
             return true;
-        if (InputPorts.SelectedIndex < 0)
-        {
-            await ShowMessageAsync("MIDI input required",
-                "Select the Randomizer input connected to your MIDI source.");
-            return false;
-        }
-
-        try
-        {
-            _midi.ConnectInput(InputPorts.SelectedIndex);
-            RememberSelectedMidiPorts();
-            _settings.AutoConnectMidiInput = true;
-            SaveSettings();
-            UpdateMidiConnectionStatus();
-            Write("Connected MIDI input for learning.");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            UpdateMidiConnectionStatus();
-            await ShowMessageAsync("MIDI input connection failed", ex.Message);
-            return false;
-        }
+        await ShowMessageAsync("MIDI input unavailable",
+            "No MIDI input devices are connected. Connect a device and click Refresh.");
+        return false;
     }
 
     private async void LearnTriggers_Click(object? sender, RoutedEventArgs e)
@@ -1147,13 +1126,14 @@ public partial class MainWindow : Window
         }
 
         var sentDescriptions = new List<string>();
+        var sendFailures = new List<string>();
         var historyChanged = false;
         try
         {
             foreach (var selection in selections)
             {
                 var raw = int.Parse(selection.Message);
-                _midi.SendRaw(raw);
+                sendFailures.AddRange(_midi.SendRaw(raw));
                 if (selection.SelectorIndex == 0)
                     profile.LastSceneMessage = selection.Message;
                 else
@@ -1166,8 +1146,9 @@ public partial class MainWindow : Window
         {
             if (historyChanged)
                 PersistSceneHistory();
-            AppendMidiOutput($"{randomizerName}: MIDI send failed: {ex.Message}");
-            Write("MIDI send failed: " + ex.Message);
+            var failureMessage = string.Join("; ", sendFailures.Append(ex.Message));
+            AppendMidiOutput($"{randomizerName}: MIDI send failed: {failureMessage}");
+            Write("MIDI send failed: " + failureMessage);
             return;
         }
 
@@ -1175,6 +1156,12 @@ public partial class MainWindow : Window
             PersistSceneHistory();
         foreach (var description in sentDescriptions)
             AppendMidiOutput($"{randomizerName} — {description}");
+        if (sendFailures.Count > 0)
+        {
+            var failureMessage = string.Join("; ", sendFailures.Distinct(StringComparer.Ordinal));
+            AppendMidiOutput($"{randomizerName}: MIDI output failed on some devices: {failureMessage}");
+            Write("MIDI output failed on some devices: " + failureMessage);
+        }
         foreach (var index in skippedSelectors)
             AppendMidiOutput($"{randomizerName} — Selector {index + 1}: skipped; no non-repeating scene available");
         sentDescriptions.AddRange(skippedSelectors.Select(index =>

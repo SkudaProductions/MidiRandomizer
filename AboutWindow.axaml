@@ -17,7 +17,7 @@
                      Foreground="#A8B0BA" TextWrapping="Wrap" Margin="0,5,0,14"/>
 
           <TextBlock Text="What it does" FontSize="15" FontWeight="Bold" Margin="0,0,0,5"/>
-          <TextBlock Text="Learn MIDI trigger messages and capture scene messages from a MIDI source, then send randomized scene selections to connected lighting software such as ShowXpress."
+          <TextBlock Text="Learn MIDI trigger messages and capture scene messages from a MIDI source, then send randomized scene selections to connected midi device."
                      TextWrapping="Wrap" Margin="0,0,0,10"/>
           <TextBlock Text="Features" FontSize="15" FontWeight="Bold" Margin="0,0,0,5"/>
           <TextBlock Text="• Multiple randomizers and selectors&#10;• Immediate-repeat prevention for each selector&#10;• Save files, profile copying, and automatic MIDI port reconnect"
@@ -26,7 +26,7 @@
           <TextBlock Text="License" FontSize="15" FontWeight="Bold" Margin="0,0,0,5"/>
           <TextBlock Text="MIT License"
                      TextWrapping="Wrap"/>
-          <TextBlock Text="Copyright (c) 2026 Ed Bixenstine"
+          <TextBlock Text="Copyright (c) 2027 Skuda Productions"
                      Foreground="#A8B0BA" TextWrapping="Wrap" Margin="0,2,0,14"/>
 
           <TextBlock Text="Source code" FontSize="15" FontWeight="Bold" Margin="0,0,0,5"/>
