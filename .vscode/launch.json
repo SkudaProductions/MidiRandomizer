@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build MIDI Randomizer",
-      "program": "${workspaceFolder}\\bin\\Debug\\net10.0-windows\\MidiRandomizer.dll",
+      "program": "${workspaceFolder}\\bin\\Debug\\net10.0\\MidiRandomizer.dll",
       "cwd": "${workspaceFolder}",
       "console": "internalConsole",
       "stopAtEntry": false

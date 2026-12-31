@@ -1,15 +1,15 @@
-# MIDI Randomizer — .NET 10 WPF
+# MIDI Randomizer — .NET 10 Avalonia
 
-This is the C#/.NET replacement for the earlier Python diagnostic app.
+Cross-platform desktop application for Windows and macOS.
 
 ## Included
-- Native Windows WPF desktop UI.
-- MIDI input/output enumeration and connection via NAudio.
+- Native cross-platform Avalonia desktop UI.
+- MIDI input/output enumeration and connection via DryWetMIDI.
 - Learn multiple MIDI trigger messages.
 - Capture scene MIDI messages from a connected MIDI source.
 - Send selected scene messages to a connected MIDI destination.
-- Prevent immediate repeats within each selector.
-- Add, rename, and enable/disable randomizers.
+- Prevent each selector from immediately repeating its own previous note (MIDI note identity is based on pitch, ignoring channel and velocity). Selector history is saved with the randomizer profile. If no alternate scene is available, skip that selector's output so the current ShowXpress scene is not toggled off. Duplicate note messages are sent only once per trigger.
+- Add, rename, enable/disable, and delete randomizers.
 - Store each collection of randomizers in an independent Randomizer Save File.
 - Create or select save files from the in-app list; save files are managed under `%LOCALAPPDATA%\MIDI Randomizer\Saves`.
 - Copy a randomizer into another save file without changing the active save.
@@ -21,13 +21,13 @@ Each randomizer has one or more selectors. Add selectors as needed; Selector 1 c
 
 Every incoming trigger is checked against all enabled randomizers in the open save file, regardless of which randomizer is selected for editing. If multiple enabled randomizers share a trigger, each one runs.
 
-Save files are independent of connected MIDI software and of one another. Use **Open** to select an existing Randomizer Save File or create a new one. Each new save starts with no randomizers; use **Add Randomizer** to create its first one. The app stores save-file JSON under `%LOCALAPPDATA%\MIDI Randomizer\Saves` and does not modify external project files.
+Save files are independent of connected MIDI software and of one another. Use **Open** to select an existing Randomizer Save File or create a new one. Each new save starts with no randomizers; use **Add Randomizer** to create its first one. **Delete Randomizer** removes the selected profile, and **Delete Save** in the open dialog permanently removes a save file. Both actions ask for confirmation; deleting the open save clears it as the active save. The app stores save-file JSON under `%LOCALAPPDATA%\MIDI Randomizer\Saves` and does not modify external project files.
 Use **Copy** beside the randomizer name to copy its settings and MIDI mappings to another save. If that save already contains the same randomizer name, the copy is automatically suffixed to avoid overwriting it.
 
 ## Build
-1. Install the .NET 10 SDK for Windows: https://dotnet.microsoft.com/download/dotnet/10.0
+1. Install the .NET 10 SDK: https://dotnet.microsoft.com/download/dotnet/10.0
 2. Extract this ZIP.
-3. Open `MidiRandomizer.sln` in Visual Studio 2022 (with a .NET 10 SDK) or open `MidiRandomizer.csproj`.
+3. Open `MidiRandomizer.sln` in Visual Studio 2022 or open `MidiRandomizer.csproj`.
 4. Restore NuGet packages and build.
 5. Run the project.
 
@@ -40,12 +40,18 @@ dotnet run --project .\MidiRandomizer.csproj
 
 In VS Code, open the project folder and choose **MIDI Randomizer** in Run and Debug, then press F5. The included launch configuration builds the project before starting it.
 
-## Standalone Windows executable
-Publish a self-contained, single-file Windows x64 executable with:
+## Standalone builds
+Publish a Windows x64 build:
 ```powershell
 dotnet publish .\MidiRandomizer.csproj -p:PublishProfile=Properties\PublishProfiles\MidiRandomizer-win-x64.pubxml
 ```
-The executable is written to `bin\Release\net10.0-windows\win-x64\publish\MidiRandomizer.exe` and includes the .NET runtime and app icon. It can be distributed as a single file; it is not an installer.
+Publish macOS Intel or Apple Silicon builds:
+```powershell
+dotnet publish .\MidiRandomizer.csproj -p:PublishProfile=Properties\PublishProfiles\MidiRandomizer-osx-x64.pubxml
+dotnet publish .\MidiRandomizer.csproj -p:PublishProfile=Properties\PublishProfiles\MidiRandomizer-osx-arm64.pubxml
+```
+
+On macOS, distribute the published folder as an app bundle or package it into a `.dmg`/`.pkg`. macOS may require signing and notarization for installation outside a developer/test environment.
 
 ## MIDI routing
 Route a MIDI source to the Randomizer input to learn triggers and capture scenes; Learn and Start Capture connect that input automatically. A physical controller can be unplugged if software controls emit MIDI messages through that route. Route the Randomizer output to the destination software's MIDI input to activate selected scenes.

@@ -1,19 +1,28 @@
-using NAudio.Midi;
+using Melanchall.DryWetMidi.Common;
+using Melanchall.DryWetMidi.Core;
+using Melanchall.DryWetMidi.Multimedia;
 
 namespace MidiRandomizer;
 
 public sealed class MidiService : IDisposable
 {
-    private MidiIn? _input;
-    private MidiOut? _output;
+    private InputDevice? _input;
+    private OutputDevice? _output;
+
     public event Action<int>? MessageReceived;
     public bool IsInputConnected => _input is not null;
     public bool IsOutputConnected => _output is not null;
     public bool IsConnected => _input is not null && _output is not null;
+
     public static IReadOnlyList<string> InputNames =>
-        Enumerable.Range(0, MidiIn.NumberOfDevices).Select(i => $"{i}: {MidiIn.DeviceInfo(i).ProductName}").ToList();
+        InputDevice.GetAll()
+            .Select((device, index) => $"{index}: {device.Name}")
+            .ToList();
+
     public static IReadOnlyList<string> OutputNames =>
-        Enumerable.Range(0, MidiOut.NumberOfDevices).Select(i => $"{i}: {MidiOut.DeviceInfo(i).ProductName}").ToList();
+        OutputDevice.GetAll()
+            .Select((device, index) => $"{index}: {device.Name}")
+            .ToList();
 
     public void Connect(int inputIndex, int outputIndex)
     {
@@ -33,21 +42,17 @@ public sealed class MidiService : IDisposable
     public void ConnectInput(int inputIndex)
     {
         DisconnectInput();
-        var input = new MidiIn(inputIndex);
-        input.MessageReceived += (_, e) =>
-        {
-            if (e.MidiEvent is not null)
-                MessageReceived?.Invoke(e.RawMessage);
-        };
-        input.ErrorReceived += (_, e) => { };
+        var device = InputDevice.GetAll().ElementAtOrDefault(inputIndex)
+            ?? throw new InvalidOperationException("The selected MIDI input is no longer available.");
+        device.EventReceived += OnEventReceived;
         try
         {
-            input.Start();
-            _input = input;
+            device.StartEventsListening();
+            _input = device;
         }
         catch
         {
-            input.Dispose();
+            device.Dispose();
             throw;
         }
     }
@@ -55,14 +60,38 @@ public sealed class MidiService : IDisposable
     public void ConnectOutput(int outputIndex)
     {
         DisconnectOutput();
-        _output = new MidiOut(outputIndex);
+        _output = OutputDevice.GetAll().ElementAtOrDefault(outputIndex)
+            ?? throw new InvalidOperationException("The selected MIDI output is no longer available.");
+    }
+
+    private void OnEventReceived(object? sender, MidiEventReceivedEventArgs e)
+    {
+        var raw = ToRawMessage(e.Event);
+        if (raw >= 0)
+            MessageReceived?.Invoke(raw);
     }
 
     public void SendRaw(int rawMessage)
     {
-        if (_output is null) throw new InvalidOperationException("MIDI output is not connected.");
-        _output.Send(rawMessage);
+        if (_output is null)
+            throw new InvalidOperationException("MIDI output is not connected.");
+
+        var status = rawMessage & 0xFF;
+        var data1 = (rawMessage >> 8) & 0x7F;
+        var data2 = (rawMessage >> 16) & 0x7F;
+        var channel = (FourBitNumber)((status & 0x0F));
+
+        MidiEvent midiEvent = (status & 0xF0) switch
+        {
+            0x80 => new NoteOffEvent((SevenBitNumber)data1, (SevenBitNumber)data2) { Channel = channel },
+            0x90 => new NoteOnEvent((SevenBitNumber)data1, (SevenBitNumber)data2) { Channel = channel },
+            0xB0 => new ControlChangeEvent((SevenBitNumber)data1, (SevenBitNumber)data2) { Channel = channel },
+            0xC0 => new ProgramChangeEvent((SevenBitNumber)data1) { Channel = channel },
+            _ => throw new InvalidOperationException($"Unsupported MIDI message 0x{rawMessage:X8}.")
+        };
+        _output.SendEvent(midiEvent);
     }
+
     public void Disconnect()
     {
         DisconnectInput();
@@ -71,25 +100,51 @@ public sealed class MidiService : IDisposable
 
     private void DisconnectInput()
     {
-        if (_input is not null)
+        if (_input is null)
+            return;
+        try
         {
-            try { _input.Stop(); } catch { }
-            _input.Dispose(); _input = null;
+            _input.StopEventsListening();
+            _input.EventReceived -= OnEventReceived;
         }
+        catch { }
+        _input.Dispose();
+        _input = null;
     }
 
     private void DisconnectOutput()
     {
-        _output?.Dispose(); _output = null;
+        _output?.Dispose();
+        _output = null;
     }
+
     public void Dispose() => Disconnect();
+
+    private static int ToRawMessage(MidiEvent midiEvent)
+    {
+        return midiEvent switch
+        {
+            NoteOffEvent e => (0x80 | ((int)e.Channel)) |
+                              ((int)e.NoteNumber << 8) |
+                              ((int)e.Velocity << 16),
+            NoteOnEvent e => (0x90 | ((int)e.Channel)) |
+                             ((int)e.NoteNumber << 8) |
+                             ((int)e.Velocity << 16),
+            ControlChangeEvent e => (0xB0 | ((int)e.Channel)) |
+                                    ((int)e.ControlNumber << 8) |
+                                    ((int)e.ControlValue << 16),
+            ProgramChangeEvent e => (0xC0 | ((int)e.Channel)) |
+                                    ((int)e.ProgramNumber << 8),
+            _ => -1
+        };
+    }
 
     public static string Describe(int raw)
     {
-        int status = raw & 0xFF;
-        int data1 = (raw >> 8) & 0x7F;
-        int data2 = (raw >> 16) & 0x7F;
-        int channel = (status & 0x0F) + 1;
+        var status = raw & 0xFF;
+        var data1 = (raw >> 8) & 0x7F;
+        var data2 = (raw >> 16) & 0x7F;
+        var channel = (status & 0x0F) + 1;
         return (status & 0xF0) switch
         {
             0x80 => $"Note Off · Ch {channel} · Note {data1} · Vel {data2}",

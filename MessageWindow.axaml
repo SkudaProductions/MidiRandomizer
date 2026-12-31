@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MidiRandomizer.MessageWindow"
+        Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <Border Padding="18">
+    <DockPanel>
+      <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,0,0,14"/>
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="NoButton" Content="No" Margin="0,0,8,0" IsVisible="False"/>
+        <Button x:Name="OkButton" Content="OK"/>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</Window>

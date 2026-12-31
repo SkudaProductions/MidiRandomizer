@@ -9,12 +9,14 @@ public sealed class RandomizerProfile
     public List<RandomizerSelector> Selectors { get; set; } = [];
     public List<string> ExcludedMessages { get; set; } = [];
     public bool PreventImmediateRepeat { get; set; } = true;
+    public string? LastSceneMessage { get; set; }
     public List<LinkedPage> LinkedPages { get; set; } = [];
 }
 public sealed class RandomizerSelector
 {
     public string Name { get; set; } = "Selector";
     public List<string> SceneMessages { get; set; } = [];
+    public string? LastSceneMessage { get; set; }
 }
 public sealed class LinkedPage
 {

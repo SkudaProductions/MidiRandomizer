@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MIDI Randomizer", "MidiRandomizer.csproj", "{7C5D6C2B-61A1-4F27-95A1-0B6D03E0C512}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MidiRandomizer.Tests", "MidiRandomizer.Tests\MidiRandomizer.Tests.csproj", "{57E5A9A5-0B4A-4DBA-9123-9F8F50FD8421}"
+EndProject
 Global
   GlobalSection(SolutionConfigurationPlatforms) = preSolution
     Debug|Any CPU = Debug|Any CPU
@@ -14,5 +16,9 @@ Global
     {7C5D6C2B-61A1-4F27-95A1-0B6D03E0C512}.Debug|Any CPU.Build.0 = Debug|Any CPU
     {7C5D6C2B-61A1-4F27-95A1-0B6D03E0C512}.Release|Any CPU.ActiveCfg = Release|Any CPU
     {7C5D6C2B-61A1-4F27-95A1-0B6D03E0C512}.Release|Any CPU.Build.0 = Release|Any CPU
+    {57E5A9A5-0B4A-4DBA-9123-9F8F50FD8421}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {57E5A9A5-0B4A-4DBA-9123-9F8F50FD8421}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {57E5A9A5-0B4A-4DBA-9123-9F8F50FD8421}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {57E5A9A5-0B4A-4DBA-9123-9F8F50FD8421}.Release|Any CPU.Build.0 = Release|Any CPU
   EndGlobalSection
 EndGlobal

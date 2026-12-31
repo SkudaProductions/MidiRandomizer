@@ -1,0 +1,132 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MidiRandomizer.MainWindow"
+        Title="MIDI Randomizer"
+        Width="980" Height="820" MinWidth="860" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="#171A1F">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#1C2026" BorderBrush="#414A55"
+            BorderThickness="0,0,0,1" Padding="18,11">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Source="avares://MidiRandomizer/Assets/MidiRandomizerLogo.png"
+                 Width="42" Height="42" Margin="0,0,12,0"/>
+          <TextBlock Text="MIDI Randomizer" FontSize="23" FontWeight="Bold"
+                     Foreground="#F0F2F4" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="CURRENT SAVE FILE" Foreground="#A8B0BA" FontSize="11"
+                       FontWeight="Bold" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="CurrentSaveText" Text="No save file selected"
+                       Foreground="#70B6DC" HorizontalAlignment="Right" FontSize="12" Margin="0,2,0,0"/>
+          </StackPanel>
+          <Button x:Name="OpenSaveButton" Content="Open" Margin="12,0,0,0" Padding="9,6"/>
+          <Button x:Name="AboutButton" Click="About_Click" Margin="8,0,0,0" Padding="9,6"
+                  ToolTip.Tip="About MIDI Randomizer">
+            <StackPanel Orientation="Horizontal">
+              <Border Width="17" Height="17" CornerRadius="9"
+                      BorderBrush="#70B6DC" BorderThickness="1"
+                      VerticalAlignment="Center">
+                <TextBlock Text="i" Foreground="#70B6DC" FontWeight="Bold"
+                           FontSize="11" HorizontalAlignment="Center"
+                           VerticalAlignment="Center"/>
+              </Border>
+              <TextBlock Text="About" Margin="6,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Margin="14" ColumnDefinitions="235,14,*">
+      <Border Grid.Column="0" Background="#242930" BorderBrush="#414A55"
+              BorderThickness="1" CornerRadius="8" Padding="11">
+        <Grid RowDefinitions="*,Auto">
+          <Grid Grid.Row="0" RowDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Row="0" Text="RANDOMIZERS" Foreground="#A8B0BA"
+                       FontSize="11" FontWeight="Bold" Margin="4,3,0,7"/>
+            <ListBox x:Name="RandomizerList" Grid.Row="1" Background="Transparent"
+                     BorderThickness="0" FontSize="14" VerticalAlignment="Stretch"/>
+            <StackPanel Grid.Row="2" Margin="0,4,0,0">
+              <Button x:Name="AddRandomizerButton" Content="＋ Add Randomizer"
+                      HorizontalAlignment="Stretch" Margin="0,4,0,0"/>
+              <Button x:Name="DeleteRandomizerButton" Content="Delete Randomizer"
+                      HorizontalAlignment="Stretch" Margin="0,4,0,0" IsEnabled="False"
+                      Background="#593A3C" BorderBrush="#8D565A"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock Text="MIDI In" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,3,0,2"/>
+            <ComboBox x:Name="InputPorts" Margin="2,3"/>
+            <TextBlock Text="MIDI Out" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,5,0,2"/>
+            <ComboBox x:Name="OutputPorts" Margin="2,3"/>
+            <TextBlock x:Name="ConnectionStatus" Text="● MIDI Disconnected"
+                       Foreground="#F07C78" HorizontalAlignment="Right" FontSize="10" Margin="2,4"/>
+            <WrapPanel HorizontalAlignment="Right">
+              <Button x:Name="RefreshPortsButton" Content="Refresh" Padding="8,5" Margin="2"/>
+              <Button x:Name="ConnectButton" Content="Connect" Padding="8,5" Margin="2"/>
+            </WrapPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid x:Name="RandomizerEditor" Grid.Column="2" RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" Margin="0,0,0,5" ColumnDefinitions="*,Auto,Auto">
+          <Button x:Name="RenameButton" HorizontalAlignment="Left" Background="Transparent"
+                  BorderThickness="0" Padding="0" Cursor="Hand">
+            <TextBlock x:Name="ProfileTitle" Text="No randomizer selected" FontSize="23"
+                       FontWeight="Bold" Foreground="#F0F2F4"/>
+          </Button>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+            <CheckBox x:Name="EnabledCheck" Content="Enabled"/>
+            <CheckBox x:Name="PreventRepeat" Content="Prevent immediate repeat" IsChecked="True"/>
+          </StackPanel>
+          <Button x:Name="CopyRandomizerButton" Grid.Column="2" Content="Copy"
+                  VerticalAlignment="Center" Padding="8,5" Margin="10,0,0,0"/>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Background="#242930" BorderBrush="#414A55" BorderThickness="1"
+                    CornerRadius="8" Padding="12">
+              <StackPanel>
+                <DockPanel>
+                  <WrapPanel DockPanel.Dock="Right">
+                    <Button x:Name="LearnTriggersButton" Content="Learn Triggers" Padding="8,5"/>
+                    <Button x:Name="FinishTriggersButton" Content="Finish" Padding="8,5" IsVisible="False"/>
+                    <Button x:Name="ClearTriggersButton" Content="Clear Triggers" Padding="8,5" IsEnabled="False"/>
+                  </WrapPanel>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Triggers" FontWeight="Bold"/>
+                    <TextBlock x:Name="TriggerText" Text="No triggers found"
+                               Foreground="#A8B0BA" FontSize="11" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+                <Button x:Name="TestRandomSelectionButton" Content="Test Trigger"
+                        HorizontalAlignment="Right" Padding="8,5" Margin="0,4,0,0" IsEnabled="False"/>
+                <TextBlock Text="MIDI IN — trigger" Foreground="#A8B0BA"
+                           FontSize="10" FontWeight="Bold" Margin="2,7,2,0"/>
+                <TextBlock x:Name="MidiInputStatus" Text="(no message)"
+                           Foreground="#A8B0BA" TextWrapping="Wrap" FontSize="10" Margin="2,7,2,0"/>
+                <TextBlock Text="MIDI OUT — selector notes" Foreground="#70B6DC"
+                           FontSize="10" FontWeight="Bold" Margin="2,6,2,0"/>
+                <TextBlock x:Name="MidiOutputStatus" Text="(no output)"
+                           Foreground="#70B6DC" TextWrapping="Wrap" FontSize="10" Margin="2,2,2,0"/>
+                <Separator Margin="0,7"/>
+                <TextBlock Text="Selectors" FontWeight="Bold" Margin="2,0,2,3"/>
+                <StackPanel x:Name="SelectorsPanel"/>
+                <Button x:Name="AddSelectorButton" Content="Add Selector"
+                        HorizontalAlignment="Right" Padding="8,5" Margin="0,4,0,0"/>
+                <TextBlock x:Name="ActivityStatus" Foreground="#A8B0BA"
+                           TextWrapping="Wrap" FontSize="10" Margin="2,7,2,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

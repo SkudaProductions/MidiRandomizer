@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MidiRandomizer.SaveFileWindow"
+        Width="520" Height="390"
+        WindowStartupLocation="CenterOwner">
+  <Border Padding="18">
+    <DockPanel>
+      <TextBlock Text="Randomizer Save Files" FontSize="20" FontWeight="Bold"
+                 DockPanel.Dock="Top" Margin="0,0,0,10"/>
+      <Grid DockPanel.Dock="Top" RowDefinitions="*,Auto" ColumnDefinitions="*,*">
+        <ListBox x:Name="SaveFileList" Grid.Row="0" Grid.ColumnSpan="2" Height="220"/>
+        <Button x:Name="DeleteButton" Grid.Row="1" Grid.Column="0"
+                Content="Delete Selected" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,10,0,0">
+          <Button x:Name="CancelButton" Content="Cancel" Margin="0,0,8,0"/>
+          <Button x:Name="OpenButton" Content="Open" IsEnabled="False"/>
+        </StackPanel>
+      </Grid>
+      <Separator DockPanel.Dock="Top" Margin="0,12"/>
+      <DockPanel DockPanel.Dock="Bottom">
+        <Button x:Name="CreateButton" DockPanel.Dock="Right" Content="Create" Margin="8,0,0,0"/>
+        <TextBox x:Name="NewSaveName" Watermark="New save file name"/>
+      </DockPanel>
+    </DockPanel>
+  </Border>
+</Window>
