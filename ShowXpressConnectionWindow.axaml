@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MidiRandomizer.ShowXpressConnectionWindow"
+        Title="External App"
+        Width="520" Height="620" MinWidth="480" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#171A1F">
+  <Grid RowDefinitions="*,Auto" Margin="18">
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="8">
+        <TextBlock Text="External App" FontSize="22" FontWeight="Bold"/>
+
+        <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+          <StackPanel>
+            <TextBlock Text="Local IP" FontSize="11" Foreground="#A8B0BA"/>
+            <TextBox x:Name="HostInput" Text="127.0.0.1"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Margin="10,0,0,0" Width="100">
+            <TextBlock Text="TCP port" FontSize="11" Foreground="#A8B0BA"/>
+            <TextBox x:Name="PortInput" Text="7348"/>
+          </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Application name" FontSize="11" Foreground="#A8B0BA"/>
+        <TextBox x:Name="ApplicationNameInput" Text="SX Randomizer"/>
+        <TextBlock Text="Password (optional)" FontSize="11" Foreground="#A8B0BA"/>
+        <TextBox x:Name="PasswordInput" PasswordChar="*" />
+        <TextBlock x:Name="CredentialStatusText" Foreground="#A8B0BA"
+                   TextWrapping="Wrap" FontSize="10"/>
+        <Button x:Name="ForgetPasswordButton" Content="Forget Saved Password"
+                HorizontalAlignment="Left" Padding="8,5"/>
+
+        <WrapPanel Margin="0,4,0,0">
+          <Button x:Name="ConnectButton" Content="Connect" Padding="10,6" Margin="0,0,6,0"/>
+          <Button x:Name="DisconnectButton" Content="Disconnect" Padding="10,6" IsEnabled="False"/>
+        </WrapPanel>
+        <TextBlock x:Name="ConnectionStatusText" Text="Disconnected"
+                   Foreground="#F07C78" TextWrapping="Wrap" Margin="0,2,0,0"/>
+        <TextBlock x:Name="ButtonListStatusText" Text="Button list not refreshed"
+                   Foreground="#A8B0BA" TextWrapping="Wrap" FontSize="10"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Button Grid.Row="1" Content="Close" HorizontalAlignment="Right"
+            Padding="12,6" Margin="0,12,0,0" Click="Close_Click"/>
+  </Grid>
+</Window>

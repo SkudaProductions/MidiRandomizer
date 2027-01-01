@@ -1,19 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MidiRandomizer.AboutWindow"
-        Title="About MIDI Randomizer"
+        Title="About SX Randomizer"
         Width="520" Height="520" MinWidth="460" MinHeight="420"
         WindowStartupLocation="CenterOwner"
         Background="#171A1F">
   <Border Padding="22">
     <DockPanel>
-      <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="Close"
-              HorizontalAlignment="Right" Margin="0,16,0,0" Padding="14,7"/>
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,8">
+          <CheckBox x:Name="MuteSoftwareSynthsCheck" Content="Mute"
+                    IsChecked="True" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Text="Volume" Foreground="#A8B0BA" FontSize="10"
+                     VerticalAlignment="Center" Margin="7,0,0,0"/>
+          <Slider x:Name="SynthVolumeSlider" Grid.Column="2" Minimum="0" Maximum="100"
+                  Value="100" VerticalAlignment="Center" Margin="5,0"/>
+          <TextBlock x:Name="SynthVolumeText" Grid.Column="3" Text="100%"
+                     Foreground="#A8B0BA" FontSize="10" VerticalAlignment="Center"/>
+        </Grid>
+        <Button x:Name="CloseButton" Content="Close"
+                HorizontalAlignment="Right" Padding="14,7"/>
+      </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-          <TextBlock Text="MIDI Randomizer" FontSize="25" FontWeight="Bold"
+          <TextBlock Text="SX Randomizer" FontSize="25" FontWeight="Bold"
                      Foreground="#F0F2F4"/>
-          <TextBlock Text="Cross-platform MIDI scene randomizer for Windows and macOS."
+          <TextBlock Text="SX scene randomizer for Windows and macOS."
                      Foreground="#A8B0BA" TextWrapping="Wrap" Margin="0,5,0,14"/>
 
           <TextBlock Text="What it does" FontSize="15" FontWeight="Bold" Margin="0,0,0,5"/>

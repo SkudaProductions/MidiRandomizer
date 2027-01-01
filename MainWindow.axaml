@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MidiRandomizer.MainWindow"
-        Title="MIDI Randomizer"
+        Title="SX Randomizer"
         Width="980" Height="820" MinWidth="860" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="#171A1F">
@@ -10,9 +10,9 @@
             BorderThickness="0,0,0,1" Padding="18,11">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Image Source="avares://MidiRandomizer/Assets/MidiRandomizerLogo.png"
+          <Image Source="avares://SXRandomizer/Assets/MidiRandomizerLogo.png"
                  Width="42" Height="42" Margin="0,0,12,0"/>
-          <TextBlock Text="MIDI Randomizer" FontSize="23" FontWeight="Bold"
+          <TextBlock Text="SX Randomizer" FontSize="23" FontWeight="Bold"
                      Foreground="#F0F2F4" VerticalAlignment="Center"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -24,7 +24,7 @@
           </StackPanel>
           <Button x:Name="OpenSaveButton" Content="Open" Margin="12,0,0,0" Padding="9,6"/>
           <Button x:Name="AboutButton" Click="About_Click" Margin="8,0,0,0" Padding="9,6"
-                  ToolTip.Tip="About MIDI Randomizer">
+                  ToolTip.Tip="About SX Randomizer">
             <StackPanel Orientation="Horizontal">
               <Border Width="17" Height="17" CornerRadius="9"
                       BorderBrush="#70B6DC" BorderThickness="1"
@@ -58,43 +58,17 @@
             </StackPanel>
           </Grid>
           <StackPanel Grid.Row="1" Margin="0,10,0,0">
-            <TextBlock Text="MIDI In" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,3,0,2"/>
-            <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl x:Name="InputPorts">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="10" Margin="2,1"/>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-            <TextBlock Text="MIDI Out" Foreground="#A8B0BA" FontSize="11" FontWeight="Bold" Margin="4,5,0,2"/>
-            <ScrollViewer MaxHeight="90" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl x:Name="OutputPorts">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="10" Margin="2,1"/>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+            <TextBlock x:Name="ShowXpressConnectionStatus" Text="● ShowXpress Disconnected"
+                       Foreground="#F07C78" HorizontalAlignment="Right" FontSize="10" Margin="2,1"/>
+            <Button x:Name="ShowXpressSettingsButton" Content="External App"
+                    HorizontalAlignment="Right" Padding="8,5" Margin="2"/>
+            <Button x:Name="RefreshShowXpressButton" Content="Refresh External App"
+                    HorizontalAlignment="Right" Padding="8,5" Margin="2" IsEnabled="False"/>
             <TextBlock x:Name="ConnectionStatus" Text="● MIDI Disconnected"
                        Foreground="#F07C78" HorizontalAlignment="Right" FontSize="10" Margin="2,4"/>
             <WrapPanel HorizontalAlignment="Right">
-              <Button x:Name="RefreshPortsButton" Content="Refresh" Padding="8,5" Margin="2"/>
+              <Button x:Name="RefreshPortsButton" Content="Refresh Midi Connection" Padding="8,5" Margin="2"/>
             </WrapPanel>
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,4,2,0">
-              <CheckBox x:Name="MuteSoftwareSynthsCheck" Content="Mute"
-                        IsChecked="True" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="1" Text="Volume" Foreground="#A8B0BA" FontSize="10"
-                         VerticalAlignment="Center" Margin="7,0,0,0"/>
-              <Slider x:Name="SynthVolumeSlider" Grid.Column="2" Minimum="0" Maximum="100"
-                      Value="100" VerticalAlignment="Center" Margin="5,0"/>
-              <TextBlock x:Name="SynthVolumeText" Grid.Column="3" Text="100%"
-                         Foreground="#A8B0BA" FontSize="10" VerticalAlignment="Center"/>
-            </Grid>
           </StackPanel>
         </Grid>
       </Border>
@@ -136,9 +110,13 @@
                         HorizontalAlignment="Right" Padding="8,5" Margin="0,4,0,0" IsEnabled="False"/>
                 <TextBlock Text="MIDI IN — trigger" Foreground="#A8B0BA"
                            FontSize="10" FontWeight="Bold" Margin="2,7,2,0"/>
-                <TextBlock x:Name="MidiInputStatus" Text="(no message)"
+                <TextBlock x:Name="MidiInputStatus"
                            Foreground="#A8B0BA" TextWrapping="Wrap" FontSize="10" Margin="2,7,2,0"/>
-                <TextBlock Text="MIDI OUT — selector notes" Foreground="#70B6DC"
+                <TextBlock Text="SHOWXPRESS IN — button" Foreground="#A8B0BA"
+                           FontSize="10" FontWeight="Bold" Margin="2,6,2,0"/>
+                <TextBlock x:Name="ShowXpressInputStatus" Text="(no button)"
+                           Foreground="#A8B0BA" TextWrapping="Wrap" FontSize="10" Margin="2,2,2,0"/>
+                <TextBlock Text="OUTPUT — selector scenes" Foreground="#70B6DC"
                            FontSize="10" FontWeight="Bold" Margin="2,6,2,0"/>
                 <TextBlock x:Name="MidiOutputStatus" Text="(no output)"
                            Foreground="#70B6DC" TextWrapping="Wrap" FontSize="10" Margin="2,2,2,0"/>

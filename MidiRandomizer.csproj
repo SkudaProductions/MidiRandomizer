@@ -4,11 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyTitle>MIDI Randomizer</AssemblyTitle>
-    <Product>MIDI Randomizer</Product>
+    <AssemblyTitle>SX Randomizer</AssemblyTitle>
+    <Product>SX Randomizer</Product>
     <ApplicationIcon>Assets\MidiRandomizer.ico</ApplicationIcon>
     <RootNamespace>MidiRandomizer</RootNamespace>
-    <AssemblyName>MidiRandomizer</AssemblyName>
+    <AssemblyName>SXRandomizer</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;osx-x64;osx-arm64</RuntimeIdentifiers>
   </PropertyGroup>

@@ -7,7 +7,7 @@ public partial class TextPromptWindow : Window
     public string? Result { get; private set; }
 
     public TextPromptWindow()
-        : this("MIDI Randomizer", "", "")
+        : this("SX Randomizer", "", "")
     {
     }
 

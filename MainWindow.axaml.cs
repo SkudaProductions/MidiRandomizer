@@ -3,13 +3,18 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using System.ComponentModel;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace MidiRandomizer;
 
 public partial class MainWindow : Window
 {
+    private const string NoShowXpressPageOption = "(No Live page)";
     private readonly MidiService _midi = new();
+    private readonly ShowXpressApiService _showXpress = new();
+    private readonly ShowXpressCredentialStore _showXpressCredentials = new();
     private readonly string _settingsFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MIDI Randomizer", "randomizer-settings.json");
@@ -19,45 +24,44 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, RandomizerProfile> _emptyRandomizers = new();
     private readonly List<string> _midiOutputLines = [];
     private readonly JsonSerializerOptions _json = new() { WriteIndented = true };
+    private readonly SemaphoreSlim _randomizeLock = new(1, 1);
     private AppSettings _settings = new();
     private string? _activeName;
     private RandomizerSaveFile? _activeSaveFile;
     private bool _learningTriggers;
     private bool _capturing;
+    private bool _refreshingShowXpressButtons;
     private int _capturingSelectorIndex = -1;
 
     public MainWindow()
     {
         InitializeComponent();
         _settings = LoadSettings();
+        if (_settings.ShowXpressApplicationName is "MIDI Randomizer" or "SweetXpress Randomizer")
+            _settings.ShowXpressApplicationName = "SX Randomizer";
         _settings.SoftwareSynthOutputVolume = Math.Clamp(_settings.SoftwareSynthOutputVolume, 0, 100);
-        MuteSoftwareSynthsCheck.IsChecked = _settings.MuteSoftwareSynthOutputs;
-        SynthVolumeSlider.Value = _settings.SoftwareSynthOutputVolume;
-        SynthVolumeText.Text = $"{_settings.SoftwareSynthOutputVolume}%";
         _midi.SetSoftwareSynthOutputSettings(
             _settings.MuteSoftwareSynthOutputs,
             _settings.SoftwareSynthOutputVolume);
         MigrateLegacyTriggers();
         _midi.MessageReceived += OnMidiMessage;
+        _showXpress.ButtonPressed += OnShowXpressButtonPressed;
+        _showXpress.StatusChanged += OnShowXpressStatusChanged;
 
         OpenSaveButton.Click += (_, _) => ChangeSaveFile();
+        ShowXpressSettingsButton.Click += ShowXpressSettings_Click;
+        RefreshShowXpressButton.Click += RefreshShowXpress_Click;
         AddRandomizerButton.Click += Add_Click;
         DeleteRandomizerButton.Click += DeleteRandomizer_Click;
         RenameButton.Click += Rename_Click;
         CopyRandomizerButton.Click += CopyRandomizer_Click;
         EnabledCheck.IsCheckedChanged += Enabled_Changed;
         PreventRepeat.IsCheckedChanged += Behavior_Changed;
-        MuteSoftwareSynthsCheck.IsCheckedChanged += (_, _) => UpdateSoftwareSynthOutputSettings(persistSettings: true);
-        SynthVolumeSlider.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Slider.ValueProperty)
-                UpdateSoftwareSynthOutputSettings(persistSettings: false);
-        };
         RefreshPortsButton.Click += (_, _) => RefreshPorts();
         LearnTriggersButton.Click += LearnTriggers_Click;
         FinishTriggersButton.Click += FinishTriggers_Click;
         ClearTriggersButton.Click += ClearTriggers_Click;
-        TestRandomSelectionButton.Click += (_, _) => RandomizeActiveProfile();
+        TestRandomSelectionButton.Click += async (_, _) => await RandomizeActiveProfile();
         AddSelectorButton.Click += AddSelector_Click;
 
         RandomizerList.SelectionChanged += RandomizerList_SelectionChanged;
@@ -65,21 +69,118 @@ public partial class MainWindow : Window
         RefreshPorts();
         RefreshRandomizers();
         LoadProfile();
-        Opened += (_, _) =>
+        Opened += async (_, _) =>
         {
             MigrateLegacySaveFiles();
             SetupInitialSaveFile();
+            await ConnectToShowXpressOnStartupAsync();
         };
         Closing += (_, _) =>
         {
             SaveSettings();
             _midi.Dispose();
+            _ = _showXpress.DisposeAsync();
         };
     }
 
     private async void About_Click(object? sender, RoutedEventArgs e)
     {
-        await new AboutWindow().ShowDialog(this);
+        var aboutWindow = new AboutWindow(
+            _settings.MuteSoftwareSynthOutputs,
+            _settings.SoftwareSynthOutputVolume);
+        aboutWindow.SoftwareSynthOutputSettingsChanged += UpdateSoftwareSynthOutputSettings;
+        await aboutWindow.ShowDialog(this);
+    }
+
+    private async void ShowXpressSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        await new ShowXpressConnectionWindow(_showXpress, _settings).ShowDialog(this);
+        LoadProfile();
+        try
+        {
+            SaveSettings();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            await ShowMessageAsync("Settings save failed",
+                $"Could not save the ShowXpress connection settings.{Environment.NewLine}{ex.Message}");
+        }
+    }
+
+    private async void RefreshShowXpress_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!_showXpress.IsConnected || _refreshingShowXpressButtons)
+            return;
+
+        _refreshingShowXpressButtons = true;
+        RefreshShowXpressButton.IsEnabled = false;
+        try
+        {
+            var buttons = await _showXpress.RequestButtonListAsync();
+            LoadProfile();
+            Write($"External App refreshed: {buttons.Count} button(s).");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or InvalidDataException or OperationCanceledException or TimeoutException or Win32Exception)
+        {
+            SetShowXpressStatus($"Button-list refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            _refreshingShowXpressButtons = false;
+            RefreshShowXpressButton.IsEnabled = _showXpress.IsConnected;
+        }
+    }
+
+    private async Task ConnectToShowXpressOnStartupAsync()
+    {
+        try
+        {
+            var password = _showXpressCredentials.ReadPassword() ?? string.Empty;
+            var host = string.IsNullOrWhiteSpace(_settings.ShowXpressHost)
+                ? "127.0.0.1"
+                : _settings.ShowXpressHost;
+            var applicationName = string.IsNullOrWhiteSpace(_settings.ShowXpressApplicationName)
+                ? "SX Randomizer"
+                : _settings.ShowXpressApplicationName;
+
+            await _showXpress.ConnectAsync(
+                host,
+                _settings.ShowXpressPort,
+                applicationName,
+                password);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or Win32Exception or OperationCanceledException or TimeoutException or PlatformNotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            SetShowXpressStatus($"Connection failed: {ex.Message}");
+            return;
+        }
+
+        _refreshingShowXpressButtons = true;
+        RefreshShowXpressButton.IsEnabled = false;
+        try
+        {
+            var buttons = await _showXpress.RequestButtonListAsync();
+            LoadProfile();
+            Write($"ShowXpress connected; refreshed {buttons.Count} button(s).");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or OperationCanceledException or TimeoutException or Win32Exception)
+        {
+            SetShowXpressStatus($"Connected, but button-list refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            _refreshingShowXpressButtons = false;
+            RefreshShowXpressButton.IsEnabled = _showXpress.IsConnected;
+        }
+    }
+
+    private void SetShowXpressStatus(string status)
+    {
+        ShowXpressConnectionStatus.Text = $"● External App: {status}";
+        ShowXpressConnectionStatus.Foreground = _showXpress.IsConnected
+            ? new SolidColorBrush(Color.Parse("#90EE90"))
+            : new SolidColorBrush(Color.Parse("#F07C78"));
+        RefreshShowXpressButton.IsEnabled = _showXpress.IsConnected && !_refreshingShowXpressButtons;
     }
 
     private AppSettings LoadSettings()
@@ -242,8 +343,50 @@ public partial class MainWindow : Window
         for (var index = 0; index < GetSelectorCount(profile); index++)
         {
             var selectorIndex = index;
-            var scenes = GetSelectorScenes(profile, selectorIndex);
+            var manuallyLearnedScenes = GetSelectorScenes(profile, selectorIndex);
+            var scenes = GetEffectiveSelectorScenes(profile, selectorIndex);
+            var selectedPageName = GetSelectorPageName(profile, selectorIndex);
             var isCapturingSelector = _capturing && _capturingSelectorIndex == selectorIndex;
+            var pageNames = _showXpress.AvailablePages.ToList();
+            if (!string.IsNullOrWhiteSpace(selectedPageName) &&
+                !pageNames.Contains(selectedPageName, StringComparer.Ordinal))
+                pageNames.Insert(0, selectedPageName);
+            var pageOptions = new List<string> { NoShowXpressPageOption };
+            pageOptions.AddRange(pageNames);
+            var pagePicker = new ComboBox
+            {
+                ItemsSource = pageOptions,
+                SelectedItem = selectedPageName ?? NoShowXpressPageOption,
+                MinWidth = 180,
+                IsEnabled = pageNames.Count > 0 && manuallyLearnedScenes.Count == 0 && !_capturing,
+                Margin = new Thickness(5, 0, 0, 0)
+            };
+            pagePicker.SelectionChanged += (_, _) =>
+            {
+                var selected = pagePicker.SelectedItem as string;
+                var pageName = selected == NoShowXpressPageOption ? null : selected;
+                if (string.Equals(GetSelectorPageName(profile, selectorIndex), pageName, StringComparison.Ordinal))
+                    return;
+                SetSelectorPageName(profile, selectorIndex, pageName);
+                SaveSettings();
+                LoadProfile();
+                Write(pageName is null
+                    ? $"Removed the Live page from Selector {selectorIndex + 1}."
+                    : $"Linked Selector {selectorIndex + 1} to Live page \"{pageName}\".");
+            };
+            var pageRow = new StackPanel
+            {
+                Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            pageRow.Children.Add(new TextBlock
+            {
+                Text = "ShowXpress Live page",
+                Foreground = new SolidColorBrush(Color.Parse("#A8B0BA")),
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            });
+            pageRow.Children.Add(pagePicker);
+
             var actions = new WrapPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
             var captureButton = new Button
             {
@@ -308,6 +451,7 @@ public partial class MainWindow : Window
                     Children =
                     {
                         new TextBlock { Text = name, FontWeight = FontWeight.Bold, Margin = new Thickness(0,0,0,5) },
+                        pageRow,
                         row
                     }
                 }
@@ -318,6 +462,39 @@ public partial class MainWindow : Window
     private static int GetSelectorCount(RandomizerProfile profile) => 1 + profile.Selectors.Count;
     private static List<string> GetSelectorScenes(RandomizerProfile profile, int selectorIndex) =>
         selectorIndex == 0 ? profile.SceneMessages : profile.Selectors[selectorIndex - 1].SceneMessages;
+
+    private static string? GetSelectorPageName(RandomizerProfile profile, int selectorIndex) =>
+        selectorIndex == 0
+            ? profile.ShowXpressPageName
+            : profile.Selectors[selectorIndex - 1].ShowXpressPageName;
+
+    private static void SetSelectorPageName(
+        RandomizerProfile profile,
+        int selectorIndex,
+        string? pageName)
+    {
+        if (selectorIndex == 0)
+            profile.ShowXpressPageName = pageName;
+        else
+            profile.Selectors[selectorIndex - 1].ShowXpressPageName = pageName;
+    }
+
+    private List<string> GetEffectiveSelectorScenes(RandomizerProfile profile, int selectorIndex)
+    {
+        var manuallyLearnedScenes = GetSelectorScenes(profile, selectorIndex);
+        if (manuallyLearnedScenes.Count > 0)
+            return manuallyLearnedScenes;
+
+        var pageName = GetSelectorPageName(profile, selectorIndex);
+        if (_showXpress.IsConnected && !string.IsNullOrWhiteSpace(pageName))
+        {
+            var pageScenes = _showXpress.GetButtonMessageKeysForPage(pageName);
+            if (pageScenes.Count > 0)
+                return pageScenes.ToList();
+        }
+
+        return manuallyLearnedScenes;
+    }
 
     private static int GetTotalSceneCount(RandomizerProfile profile) =>
         profile.SceneMessages.Count + profile.Selectors.Sum(selector => selector.SceneMessages.Count);
@@ -358,7 +535,9 @@ public partial class MainWindow : Window
             profile.LinkedPages ??= [];
             profile.SceneMessages ??= [];
             foreach (var selector in profile.Selectors)
+            {
                 selector.SceneMessages ??= [];
+            }
             if (!string.IsNullOrWhiteSpace(profile.TriggerMessage))
             {
                 if (!profile.TriggerMessages.Contains(profile.TriggerMessage))
@@ -822,46 +1001,48 @@ public partial class MainWindow : Window
         try
         {
             _midi.ConnectAllInputs();
-            InputPorts.ItemsSource = _midi.InputStatuses;
         }
         catch (Exception ex)
         {
-            InputPorts.ItemsSource = new[] { $"MIDI input scan failed: {ex.Message}" };
             errors.Add($"Input scan failed: {ex.Message}");
         }
         try
         {
             _midi.ConnectAllOutputs();
-            OutputPorts.ItemsSource = _midi.OutputStatuses;
         }
         catch (Exception ex)
         {
-            OutputPorts.ItemsSource = new[] { $"MIDI output scan failed: {ex.Message}" };
             errors.Add($"Output scan failed: {ex.Message}");
         }
 
         UpdateMidiConnectionStatus();
-        Write($"MIDI devices refreshed: {_midi.ConnectedInputCount} input(s), {_midi.ConnectedOutputCount} output(s) connected.");
+        Write(_midi.ConnectedInputCount > 0 || _midi.ConnectedOutputCount > 0
+            ? "MIDI connection refreshed: connected."
+            : "MIDI connection refreshed: no devices connected.");
         if (errors.Count > 0)
             _ = ShowMessageAsync("MIDI refresh failed", string.Join(Environment.NewLine, errors));
     }
 
     private void UpdateMidiConnectionStatus()
     {
+        var inputConnected = _midi.ConnectedInputCount > 0;
+        var outputConnected = _midi.ConnectedOutputCount > 0;
         ConnectionStatus.Text =
-            $"● MIDI In: {_midi.ConnectedInputCount} | Out: {_midi.ConnectedOutputCount}";
-        ConnectionStatus.Foreground = _midi.ConnectedInputCount > 0 || _midi.ConnectedOutputCount > 0
+            $"● MIDI In: {(inputConnected ? "Connected" : "Disconnected")} | Out: {(outputConnected ? "Connected" : "Disconnected")}";
+        ConnectionStatus.Foreground = inputConnected || outputConnected
             ? new SolidColorBrush(Color.Parse("#90EE90"))
             : new SolidColorBrush(Color.Parse("#F07C78"));
     }
 
-    private void UpdateSoftwareSynthOutputSettings(bool persistSettings)
+    private void OnShowXpressStatusChanged(string status)
     {
-        var volume = (int)Math.Round(SynthVolumeSlider.Value);
-        var muted = MuteSoftwareSynthsCheck.IsChecked == true;
+        Dispatcher.UIThread.Post(() => SetShowXpressStatus(status));
+    }
+
+    private void UpdateSoftwareSynthOutputSettings(bool muted, int volume, bool persistSettings)
+    {
         _settings.MuteSoftwareSynthOutputs = muted;
         _settings.SoftwareSynthOutputVolume = volume;
-        SynthVolumeText.Text = $"{volume}%";
 
         try
         {
@@ -886,12 +1067,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<bool> EnsureMidiInputConnected()
+    private async Task<bool> EnsureInputConnected()
     {
-        if (_midi.IsInputConnected)
+        if (_midi.IsInputConnected || _showXpress.IsConnected)
             return true;
-        await ShowMessageAsync("MIDI input unavailable",
-            "No MIDI input devices are connected. Connect a device and click Refresh.");
+        await ShowMessageAsync("Input unavailable",
+            "No MIDI input is connected and ShowXpress Live is not connected. Connect one of these input sources first.");
         return false;
     }
 
@@ -902,13 +1083,13 @@ public partial class MainWindow : Window
             await ShowMessageAsync("No randomizer", "Create or select a randomizer first.");
             return;
         }
-        if (!await EnsureMidiInputConnected())
+        if (!await EnsureInputConnected())
             return;
         _capturing = false;
         _capturingSelectorIndex = -1;
         _learningTriggers = true;
         LoadProfile();
-        Write("Listening for trigger messages. Activate each desired MIDI source control to add it.");
+        Write("Listening for triggers. Activate each desired MIDI control or ShowXpress Live button.");
     }
 
     private void FinishTriggers_Click(object? sender, RoutedEventArgs e)
@@ -945,13 +1126,18 @@ public partial class MainWindow : Window
             Write("Unable to identify the selector for scene learning.");
             return;
         }
-        if (!await EnsureMidiInputConnected())
+        if (!await EnsureInputConnected())
             return;
+        if (GetSelectorPageName(profile, selectorIndex) is not null)
+        {
+            SetSelectorPageName(profile, selectorIndex, null);
+            SaveSettings();
+        }
         _learningTriggers = false;
         _capturing = true;
         _capturingSelectorIndex = selectorIndex;
         LoadProfile();
-        Write($"Learning Selector {selectorIndex + 1}. Activate each desired scene control once.");
+        Write($"Learning Selector {selectorIndex + 1}. Activate each desired MIDI scene or ShowXpress Live button.");
     }
 
     private void FinishCapture_Click(object? sender, RoutedEventArgs e)
@@ -962,7 +1148,7 @@ public partial class MainWindow : Window
         if (Profile is not { } profile)
             return;
         var scenes = selectorIndex >= 0 && selectorIndex < GetSelectorCount(profile)
-            ? GetSelectorScenes(profile, selectorIndex)
+            ? GetEffectiveSelectorScenes(profile, selectorIndex)
             : [];
         SaveSettings();
         LoadProfile();
@@ -985,6 +1171,7 @@ public partial class MainWindow : Window
             _capturingSelectorIndex = -1;
         }
         GetSelectorScenes(profile, selectorIndex).Clear();
+        SetSelectorPageName(profile, selectorIndex, null);
         SaveSettings();
         LoadProfile();
         Write($"Cleared Selector {selectorIndex + 1} scenes.");
@@ -992,64 +1179,77 @@ public partial class MainWindow : Window
 
     private void OnMidiMessage(int raw)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (MidiMessageFilter.ShouldIgnoreIncomingMessage(raw))
-                return;
-
-            MidiInputStatus.Text = MidiService.Describe(raw);
-            _midiOutputLines.Clear();
-            MidiOutputStatus.Text = "(no output for this input)";
-            if (_learningTriggers)
-            {
-                MidiOutputStatus.Text = "(inactive while learning triggers)";
-                if (Profile is not { } profile)
-                    return;
-                var key = raw.ToString();
-                if (!profile.TriggerMessages.Contains(key))
-                {
-                    profile.TriggerMessages.Add(key);
-                    SaveSettings();
-                    LoadProfile();
-                    Write($"Learned trigger {profile.TriggerMessages.Count}.");
-                }
-                else
-                {
-                    Write("That trigger is already learned.");
-                }
-                return;
-            }
-            if (_capturing)
-            {
-                MidiOutputStatus.Text = "(inactive while learning scenes)";
-                if (Profile is not { } profile)
-                    return;
-                var key = raw.ToString();
-                var scenes = GetSelectorScenes(profile, _capturingSelectorIndex);
-                if (!scenes.Contains(key))
-                {
-                    scenes.Add(key);
-                    SaveSettings();
-                    LoadProfile();
-                }
-                return;
-            }
-
-            var triggerMessage = raw.ToString();
-            var matchingRandomizers = CurrentRandomizers
-                .Where(pair => pair.Value.Enabled && pair.Value.TriggerMessages.Contains(triggerMessage))
-                .ToList();
-            if (matchingRandomizers.Count == 0)
-            {
-                MidiOutputStatus.Text = "(no enabled randomizer matched this input)";
-                return;
-            }
-            foreach (var pair in matchingRandomizers)
-                Randomize(pair.Key, pair.Value);
-        });
+        Dispatcher.UIThread.Post(async () => await ProcessIncomingMessage(
+            raw.ToString(), MidiService.Describe(raw), isMidi: true));
     }
 
-    private void RandomizeActiveProfile()
+    private void OnShowXpressButtonPressed(string buttonName)
+    {
+        Dispatcher.UIThread.Post(async () => await ProcessIncomingMessage(
+            ShowXpressApiService.CreateButtonMessageKey(buttonName),
+            $"Button: {buttonName}",
+            isMidi: false));
+    }
+
+    private async Task ProcessIncomingMessage(string messageKey, string description, bool isMidi)
+    {
+        if (isMidi && MidiMessageFilter.ShouldIgnoreIncomingMessage(
+                int.Parse(messageKey),
+                showXpressConnected: _showXpress.IsConnected))
+            return;
+
+        if (isMidi)
+            MidiInputStatus.Text = description;
+        else
+            ShowXpressInputStatus.Text = description;
+        _midiOutputLines.Clear();
+        MidiOutputStatus.Text = "(no output for this input)";
+        if (_learningTriggers)
+        {
+            MidiOutputStatus.Text = "(inactive while learning triggers)";
+            if (Profile is not { } profile)
+                return;
+            if (!profile.TriggerMessages.Contains(messageKey))
+            {
+                profile.TriggerMessages.Add(messageKey);
+                SaveSettings();
+                LoadProfile();
+                Write($"Learned trigger {profile.TriggerMessages.Count}.");
+            }
+            else
+            {
+                Write("That trigger is already learned.");
+            }
+            return;
+        }
+        if (_capturing)
+        {
+            MidiOutputStatus.Text = "(inactive while learning scenes)";
+            if (Profile is not { } profile)
+                return;
+            var scenes = GetSelectorScenes(profile, _capturingSelectorIndex);
+            if (!scenes.Contains(messageKey))
+            {
+                scenes.Add(messageKey);
+                SaveSettings();
+                LoadProfile();
+            }
+            return;
+        }
+
+        var matchingRandomizers = CurrentRandomizers
+            .Where(pair => pair.Value.Enabled && pair.Value.TriggerMessages.Contains(messageKey))
+            .ToList();
+        if (matchingRandomizers.Count == 0)
+        {
+            MidiOutputStatus.Text = "(no enabled randomizer matched this input)";
+            return;
+        }
+        foreach (var pair in matchingRandomizers)
+            await Randomize(pair.Key, pair.Value);
+    }
+
+    private async Task RandomizeActiveProfile()
     {
         if (_activeName is null || Profile is not { } profile)
         {
@@ -1058,22 +1258,29 @@ public partial class MainWindow : Window
         }
         _midiOutputLines.Clear();
         MidiOutputStatus.Text = "(no output)";
-        Randomize(_activeName, profile);
+        await Randomize(_activeName, profile);
     }
 
-    private void Randomize(string randomizerName, RandomizerProfile profile)
+    private async Task Randomize(string randomizerName, RandomizerProfile profile)
     {
-        var saveFileId = _activeSaveFile?.Id;
-        if (saveFileId is null)
+        await _randomizeLock.WaitAsync();
+        try
         {
-            AppendMidiOutput($"{randomizerName}: no save file is open");
-            Write("Cannot randomize: open a save file first.");
-            return;
+            await RandomizeCore(randomizerName, profile);
         }
-        if (!_midi.IsOutputConnected)
+        finally
         {
-            AppendMidiOutput($"{randomizerName}: MIDI output is disconnected");
-            Write("Cannot randomize: MIDI output is disconnected.");
+            _randomizeLock.Release();
+        }
+    }
+
+    private async Task RandomizeCore(string randomizerName, RandomizerProfile profile)
+    {
+        var activeSaveFile = _activeSaveFile;
+        if (activeSaveFile is null)
+        {
+            AppendOutput($"{randomizerName}: no save file is open");
+            Write("Cannot randomize: open a save file first.");
             return;
         }
 
@@ -1082,7 +1289,9 @@ public partial class MainWindow : Window
         var skippedSelectors = new List<int>();
         for (var selectorIndex = 0; selectorIndex < GetSelectorCount(profile); selectorIndex++)
         {
-            var scenes = GetSelectorScenes(profile, selectorIndex);
+            var scenes = RandomizerSelection.PreferShowXpressScenes(
+                GetEffectiveSelectorScenes(profile, selectorIndex),
+                _showXpress.IsConnected);
             if (scenes.Count == 0)
                 continue;
             var previousScene = selectorIndex == 0
@@ -1113,13 +1322,13 @@ public partial class MainWindow : Window
             if (skippedSelectors.Count > 0)
             {
                 foreach (var index in skippedSelectors)
-                    AppendMidiOutput($"{randomizerName} — Selector {index + 1}: skipped; no non-repeating scene available");
+                    AppendOutput($"{randomizerName} — Selector {index + 1}: skipped; no non-repeating scene available");
                 Write(string.Join("; ", skippedSelectors.Select(index =>
                     $"Selector {index + 1}: skipped; no non-repeating scene available")));
             }
             else
             {
-                AppendMidiOutput($"{randomizerName}: no eligible scenes available");
+                AppendOutput($"{randomizerName}: no eligible scenes available");
                 Write("No eligible scenes available.");
             }
             return;
@@ -1132,54 +1341,66 @@ public partial class MainWindow : Window
         {
             foreach (var selection in selections)
             {
-                var raw = int.Parse(selection.Message);
-                sendFailures.AddRange(_midi.SendRaw(raw));
+                if (ShowXpressApiService.IsButtonMessageKey(selection.Message))
+                {
+                    var buttonName = ShowXpressApiService.GetButtonNameFromMessageKey(selection.Message);
+                    await _showXpress.PressAndReleaseButtonAsync(buttonName);
+                    sentDescriptions.Add($"Selector {selection.SelectorIndex + 1}: ShowXpress — {buttonName}");
+                }
+                else
+                {
+                    var raw = int.Parse(selection.Message);
+                    sendFailures.AddRange(_midi.SendRaw(raw));
+                    sentDescriptions.Add($"Selector {selection.SelectorIndex + 1}: {MidiService.Describe(raw)}");
+                }
                 if (selection.SelectorIndex == 0)
                     profile.LastSceneMessage = selection.Message;
                 else
                     profile.Selectors[selection.SelectorIndex - 1].LastSceneMessage = selection.Message;
                 historyChanged = true;
-                sentDescriptions.Add($"Selector {selection.SelectorIndex + 1}: {MidiService.Describe(raw)}");
             }
         }
         catch (Exception ex)
         {
             if (historyChanged)
-                PersistSceneHistory();
+                PersistSceneHistory(activeSaveFile);
             var failureMessage = string.Join("; ", sendFailures.Append(ex.Message));
-            AppendMidiOutput($"{randomizerName}: MIDI send failed: {failureMessage}");
-            Write("MIDI send failed: " + failureMessage);
+            AppendOutput($"{randomizerName}: output failed: {failureMessage}");
+            Write("Randomizer output failed: " + failureMessage);
             return;
         }
 
         if (historyChanged)
-            PersistSceneHistory();
+            PersistSceneHistory(activeSaveFile);
         foreach (var description in sentDescriptions)
-            AppendMidiOutput($"{randomizerName} — {description}");
+            AppendOutput($"{randomizerName} — {description}");
         if (sendFailures.Count > 0)
         {
             var failureMessage = string.Join("; ", sendFailures.Distinct(StringComparer.Ordinal));
-            AppendMidiOutput($"{randomizerName}: MIDI output failed on some devices: {failureMessage}");
+            AppendOutput($"{randomizerName}: MIDI output failed on some devices: {failureMessage}");
             Write("MIDI output failed on some devices: " + failureMessage);
         }
         foreach (var index in skippedSelectors)
-            AppendMidiOutput($"{randomizerName} — Selector {index + 1}: skipped; no non-repeating scene available");
+            AppendOutput($"{randomizerName} — Selector {index + 1}: skipped; no non-repeating scene available");
         sentDescriptions.AddRange(skippedSelectors.Select(index =>
             $"Selector {index + 1}: skipped; no non-repeating scene available"));
         Write($"{randomizerName} OUT  " + string.Join("; ", sentDescriptions));
     }
 
-    private void AppendMidiOutput(string line)
+    private void AppendOutput(string line)
     {
         _midiOutputLines.Add(line);
         MidiOutputStatus.Text = string.Join(Environment.NewLine, _midiOutputLines);
     }
 
-    private void PersistSceneHistory()
+    private void PersistSceneHistory(RandomizerSaveFile saveFile)
     {
         try
         {
-            SaveSettings();
+            var path = GetSaveFilePath(saveFile.Id);
+            if (!File.Exists(path))
+                throw new FileNotFoundException("The active save file no longer exists.", path);
+            WriteSaveFile(saveFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {

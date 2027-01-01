@@ -16,5 +16,6 @@
   <ItemGroup>
     <Compile Include="..\RandomizerSelection.cs" Link="RandomizerSelection.cs" />
     <Compile Include="..\MidiMessageFilter.cs" Link="MidiMessageFilter.cs" />
+    <Compile Include="..\ShowXpressApiService.cs" Link="ShowXpressApiService.cs" />
   </ItemGroup>
 </Project>

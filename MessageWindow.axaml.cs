@@ -7,7 +7,7 @@ public partial class MessageWindow : Window
     public bool Confirmed { get; private set; }
 
     public MessageWindow()
-        : this("MIDI Randomizer", "")
+        : this("SX Randomizer", "")
     {
     }
 

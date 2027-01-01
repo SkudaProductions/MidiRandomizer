@@ -27,6 +27,37 @@ public sealed class RandomizerSelectionTests
     }
 
     [Fact]
+    public void ShowXpressScenesArePreferredWhenTheApiIsConnected()
+    {
+        var midiScene = "12345";
+        var showXpressScene = ShowXpressApiService.CreateButtonMessageKey("Scene A");
+
+        var candidates = RandomizerSelection.PreferShowXpressScenes(
+            [midiScene, showXpressScene],
+            showXpressConnected: true);
+
+        Assert.Equal([showXpressScene], candidates);
+    }
+
+    [Fact]
+    public void MidiScenesRemainAvailableWhenTheApiIsDisconnectedOrHasNoMappings()
+    {
+        var midiScene = "12345";
+        var showXpressScene = ShowXpressApiService.CreateButtonMessageKey("Scene A");
+
+        Assert.Equal(
+            [midiScene, showXpressScene],
+            RandomizerSelection.PreferShowXpressScenes(
+                [midiScene, showXpressScene],
+                showXpressConnected: false));
+        Assert.Equal(
+            [midiScene],
+            RandomizerSelection.PreferShowXpressScenes(
+                [midiScene],
+                showXpressConnected: true));
+    }
+
+    [Fact]
     public void PreventImmediateRepeat_RemovesDuplicateMappingsBeforeSelection()
     {
         var scenes = new[] { "100", "100", "101" };
@@ -175,6 +206,14 @@ public sealed class RandomizerSelectionTests
         Assert.True(MidiMessageFilter.ShouldIgnoreIncomingMessage(int.Parse(NoteOn(note: 60, velocity: 0))));
         Assert.True(MidiMessageFilter.ShouldIgnoreIncomingMessage(int.Parse(NoteOn(note: 0, velocity: 0))));
         Assert.True(MidiMessageFilter.ShouldIgnoreIncomingMessage(NoteOff(note: 60, velocity: 64)));
+    }
+
+    [Fact]
+    public void MidiMessagesAreIgnoredWhileShowXpressIsConnected()
+    {
+        Assert.True(MidiMessageFilter.ShouldIgnoreIncomingMessage(
+            int.Parse(NoteOn(note: 60, velocity: 64)),
+            showXpressConnected: true));
     }
 
     [Fact]

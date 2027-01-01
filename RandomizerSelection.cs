@@ -2,6 +2,20 @@ namespace MidiRandomizer;
 
 public static class RandomizerSelection
 {
+    public static IReadOnlyList<string> PreferShowXpressScenes(
+        IReadOnlyList<string> scenes,
+        bool showXpressConnected)
+    {
+        ArgumentNullException.ThrowIfNull(scenes);
+        if (!showXpressConnected)
+            return scenes;
+
+        var showXpressScenes = scenes
+            .Where(ShowXpressApiService.IsButtonMessageKey)
+            .ToList();
+        return showXpressScenes.Count > 0 ? showXpressScenes : scenes;
+    }
+
     public static string GetSceneIdentity(string scene)
     {
         if (int.TryParse(scene, System.Globalization.NumberStyles.Integer,
